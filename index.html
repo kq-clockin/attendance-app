@@ -1,0 +1,1433 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16232B">
+<title>出勤打卡台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2316232B'/%3E%3Ccircle cx='16' cy='16' r='8.5' fill='none' stroke='%2318A087' stroke-width='1.8'/%3E%3Cpath d='M16 11v5.4l3.6 2.2' stroke='%23EAF0EE' stroke-width='1.8' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="打卡台">
+<link rel="apple-touch-icon" href="apple-touch-icon-180.png">
+<link rel="preconnect" href="https://miaoda.feishu.cn">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<style>
+:root{
+  --paper:#F2F4F3;
+  --surface:#FFFFFF;
+  --panel:#16232B;
+  --panel-line:rgba(232,239,236,.10);
+  --ink:#182226;
+  --slate:#5B6C73;
+  --slate-2:#8A989D;
+  --line:#DDE3E1;
+  --jade:#0E7C66;
+  --jade-bright:#18A087;
+  --jade-soft:#E3F0EC;
+  --amber:#A9711A;
+  --amber-soft:#F6EDDC;
+  --seal:#B33A2B;
+  --seal-soft:#F8E9E6;
+  --r-lg:14px;
+  --r:10px;
+  --r-sm:6px;
+  --shadow:0 1px 2px rgba(24,34,38,.05), 0 10px 28px -20px rgba(24,34,38,.55);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;
+  font-family:"Noto Sans SC",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--paper);
+  color:var(--ink);
+  font-size:15px;
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:
+    linear-gradient(to right, rgba(22,35,43,.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(22,35,43,.04) 1px, transparent 1px);
+  background-size:48px 48px;
+}
+h1,h2,h3,p,ul{margin:0}
+ul{list-style:none;padding:0}
+button{font-family:inherit;font-size:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--jade);outline-offset:2px}
+input{font-family:inherit}
+
+/* ===== 顶栏 ===== */
+.topbar{position:sticky;top:0;z-index:40;background:rgba(242,244,243,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.topbar-inner{max-width:1120px;margin:0 auto;padding:11px 20px;display:flex;align-items:center;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand-mark{width:34px;height:34px;border-radius:9px;background:var(--panel);display:grid;place-items:center;flex:0 0 auto}
+.brand-name{font-size:16px;font-weight:700;letter-spacing:.01em;white-space:nowrap}
+.brand-sub{font-size:11.5px;color:var(--slate-2);letter-spacing:.14em;line-height:1.2}
+.topbar-spacer{flex:1}
+.who{display:flex;align-items:center;gap:8px;padding:5px 12px 5px 6px;border:1px solid var(--line);border-radius:999px;background:var(--surface);max-width:46vw}
+.who-avatar{width:24px;height:24px;border-radius:50%;background:var(--jade-soft);color:var(--jade);display:grid;place-items:center;font-size:12px;font-weight:700;flex:0 0 auto}
+.who-name{font-size:13px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.icon-btn{width:36px;height:36px;border-radius:9px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;color:var(--slate);transition:border-color .18s,color .18s}
+.icon-btn:hover{border-color:var(--slate-2);color:var(--ink)}
+
+/* ===== 标签页 ===== */
+.tabs{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;gap:22px;border-bottom:1px solid var(--line);position:relative;z-index:1}
+.tab{padding:13px 2px 12px;font-size:14px;color:var(--slate);position:relative;transition:color .18s}
+.tab:hover{color:var(--ink)}
+.tab.is-on{color:var(--ink);font-weight:500}
+.tab.is-on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--ink)}
+
+/* ===== 布局 ===== */
+.wrap{max-width:1120px;margin:0 auto;padding:22px 20px 64px;position:relative;z-index:1}
+.view{display:none}
+.view.is-active{display:block}
+.punch-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:18px;align-items:start}
+.side{display:grid;gap:18px}
+
+/* ===== 打卡台（仪器面板） ===== */
+.panel{
+  position:relative;background:var(--panel);color:#E8EFEC;border-radius:var(--r-lg);
+  padding:22px 22px 24px;overflow:hidden;box-shadow:var(--shadow);
+}
+.panel::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  border:1px solid rgba(255,255,255,.07);
+}
+.panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.eyebrow{font-size:11px;letter-spacing:.3em;color:rgba(232,239,236,.45);text-transform:uppercase}
+.panel-date{font-size:14px;color:rgba(232,239,236,.82);margin-top:3px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:4px 11px;border-radius:999px;border:1px solid var(--panel-line);color:rgba(232,239,236,.72);white-space:nowrap}
+.chip b{font-weight:500}
+.chip.is-on{background:rgba(24,160,135,.16);border-color:rgba(24,160,135,.45);color:#8FE2D2}
+.chip.is-warn{background:rgba(200,138,40,.16);border-color:rgba(200,138,40,.45);color:#EFC382}
+.chip.is-done{background:rgba(232,239,236,.10);color:rgba(232,239,236,.8)}
+
+.clock-block{position:relative;margin-top:16px}
+.clock{font-size:clamp(48px,10vw,74px);font-weight:300;line-height:1.02;letter-spacing:-.03em;font-variant-numeric:tabular-nums;display:flex;align-items:baseline;gap:8px}
+.clock-sec{font-size:.34em;font-weight:400;color:rgba(232,239,236,.42);letter-spacing:0}
+.clock-sub{margin-top:6px;font-size:12px;color:rgba(232,239,236,.42);letter-spacing:.04em}
+.stamp{
+  position:absolute;right:14px;top:6px;padding:5px 13px;border:3px double var(--seal);border-radius:8px;
+  color:#E36B57;font-size:19px;font-weight:700;letter-spacing:.18em;text-indent:.18em;
+  opacity:0;transform:rotate(-11deg) scale(1.5);pointer-events:none;
+  transition:transform .4s cubic-bezier(.2,1.5,.4,1),opacity .3s;
+}
+.stamp.show{opacity:.95;transform:rotate(-11deg) scale(1)}
+
+.loc-row{display:flex;gap:18px;margin-top:20px;padding-top:18px;border-top:1px solid var(--panel-line);align-items:center}
+.ring-wrap{flex:0 0 150px;width:150px;aspect-ratio:1/1;position:relative}
+.ring-wrap canvas{width:100%;height:100%;display:block}
+.loc-info{min-width:0;flex:1}
+.loc-title{font-size:12.5px;color:rgba(232,239,236,.5)}
+.loc-title b{color:rgba(232,239,236,.9);font-weight:500}
+.loc-dist{display:flex;align-items:baseline;gap:6px;margin-top:2px;font-size:13px;color:rgba(232,239,236,.6)}
+.loc-dist b{font-size:26px;font-weight:400;color:#E8EFEC;line-height:1.2;font-variant-numeric:tabular-nums}
+.loc-tag{font-size:11.5px;padding:1px 7px;border-radius:4px;margin-left:2px}
+.loc-tag.ok{background:rgba(24,160,135,.2);color:#8FE2D2}
+.loc-tag.bad{background:rgba(179,58,43,.22);color:#F0A08E}
+.loc-tag.wait{background:rgba(232,239,236,.1);color:rgba(232,239,236,.6)}
+.loc-meta{font-size:12px;color:rgba(232,239,236,.42);margin-top:5px}
+.loc-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}
+.mini{font-size:12.5px;padding:7px 11px;min-height:32px;display:inline-flex;align-items:center;border:1px solid rgba(232,239,236,.18);border-radius:var(--r-sm);color:rgba(232,239,236,.78);transition:.18s}
+.mini:hover{border-color:rgba(232,239,236,.42);color:#fff}
+
+.punch-actions{margin-top:20px}
+.btn-primary{
+  width:100%;padding:16px;border-radius:12px;background:var(--jade-bright);color:#04211B;
+  font-size:16px;font-weight:700;letter-spacing:.06em;transition:transform .1s,background .18s;
+  box-shadow:0 6px 18px -10px rgba(24,160,135,.9);
+}
+.btn-primary:hover{background:#1FB295}
+.btn-primary:active{transform:translateY(1px)}
+.btn-primary[disabled]{background:rgba(232,239,236,.12);color:rgba(232,239,236,.4);box-shadow:none;cursor:not-allowed}
+.btn-ghost{width:100%;margin-top:9px;padding:11px;border-radius:10px;border:1px solid rgba(232,239,236,.18);color:rgba(232,239,236,.75);font-size:13.5px;transition:.18s}
+.btn-ghost:hover{border-color:rgba(232,239,236,.45);color:#fff}
+.punch-hint{margin-top:10px;font-size:12px;color:rgba(232,239,236,.45);line-height:1.5;min-height:18px}
+.punch-hint.warn{color:#EFC382}
+
+/* ===== 卡片 ===== */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:18px 18px 16px;box-shadow:var(--shadow)}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.card-head h2{font-size:14px;font-weight:700;letter-spacing:.01em}
+.card-head .sub{font-size:12px;color:var(--slate-2);font-variant-numeric:tabular-nums}
+.tag-hours{font-size:12px;color:var(--jade);background:var(--jade-soft);padding:2px 8px;border-radius:var(--r-sm);font-variant-numeric:tabular-nums}
+
+.punch-log li{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px dashed var(--line);font-size:13.5px}
+.punch-log li:last-child{border-bottom:0}
+.log-type{width:34px;flex:0 0 auto;color:var(--slate);font-size:12.5px}
+.log-time{flex:1;font-size:18px;font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.log-time.muted{color:var(--slate-2);font-weight:400;font-size:15px}
+.log-dist{font-size:11.5px;color:var(--slate-2);font-variant-numeric:tabular-nums}
+.pill{font-size:11px;padding:2px 7px;border-radius:4px;flex:0 0 auto}
+.pill.ok{background:var(--jade-soft);color:var(--jade)}
+.pill.warn{background:var(--amber-soft);color:var(--amber)}
+.pill.info{background:#E8EEF2;color:#43606E}
+.pill.bad{background:var(--seal-soft);color:var(--seal)}
+
+.mini-stats{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border-radius:var(--r);overflow:hidden}
+.mini-cell{background:var(--surface);padding:11px 12px}
+.mini-cell .k{font-size:11.5px;color:var(--slate-2)}
+.mini-cell .v{font-size:21px;font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:-.01em;line-height:1.3}
+.mini-cell .v small{font-size:12px;color:var(--slate-2);font-weight:400;margin-left:2px}
+
+.rule-list li{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px dashed var(--line);font-size:13px}
+.rule-list li:last-child{border-bottom:0;padding-bottom:2px}
+.rule-list .k{color:var(--slate-2);flex:0 0 auto}
+.rule-list .v{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
+.rule-list .v.muted{color:var(--slate-2)}
+
+/* ===== 工具栏 / 分段 ===== */
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.seg{display:inline-flex;background:#E9EDEB;border-radius:8px;padding:3px;gap:2px}
+.seg button{font-size:13px;padding:5px 14px;border-radius:6px;color:var(--slate);transition:.18s}
+.seg button.is-on{background:var(--surface);color:var(--ink);font-weight:500;box-shadow:0 1px 2px rgba(24,34,38,.09)}
+.btn-line{font-size:13px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);transition:.18s;display:inline-flex;align-items:center;gap:7px}
+.btn-line:hover{border-color:var(--slate-2)}
+.btn-line.solid{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn-line.solid:hover{background:#2A383F}
+
+/* ===== 记录列表 ===== */
+.day{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);margin-bottom:10px;overflow:hidden}
+.day-head{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#FAFBFB;border-bottom:1px solid var(--line)}
+.day-date{font-size:13.5px;font-weight:500;font-variant-numeric:tabular-nums}
+.day-wd{font-size:11.5px;color:var(--slate-2)}
+.day-hours{margin-left:auto;font-size:12px;color:var(--slate);font-variant-numeric:tabular-nums}
+.day-body{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.day-cell{padding:11px 14px}
+.day-cell + .day-cell{border-left:1px solid var(--line)}
+.day-cell .k{font-size:11.5px;color:var(--slate-2);display:flex;align-items:center;gap:6px}
+.day-cell .v{font-size:17px;font-weight:500;font-variant-numeric:tabular-nums;margin-top:1px;display:flex;align-items:baseline;gap:8px}
+.day-cell .m{font-size:11.5px;color:var(--slate-2)}
+
+.empty{padding:34px 18px;text-align:center;color:var(--slate);font-size:13.5px;border:1px dashed var(--line);border-radius:var(--r);background:rgba(255,255,255,.5)}
+.empty p{margin-bottom:12px;line-height:1.7}
+.empty .hint{color:var(--slate-2);font-size:12.5px}
+
+/* ===== 统计 ===== */
+.kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 15px}
+.kpi .k{font-size:12px;color:var(--slate-2)}
+.kpi .v{font-size:27px;font-weight:500;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.35}
+.kpi .v small{font-size:12.5px;font-weight:400;color:var(--slate);margin-left:2px}
+.kpi .d{font-size:11.5px;color:var(--slate-2)}
+.chart-grid{display:grid;grid-template-columns:1.35fr .65fr;gap:14px}
+.chart{width:100%;height:268px}
+.chart-fallback{padding:10px 0}
+.fb-row{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--slate);margin-bottom:5px}
+.fb-row span:first-child{width:44px;flex:0 0 auto;color:var(--slate-2)}
+.fb-bar{height:8px;background:var(--jade);border-radius:2px;min-width:2px}
+.fb-bar.abn{background:var(--amber)}
+.foot-note{margin-top:16px;font-size:12px;color:var(--slate-2);line-height:1.7}
+
+/* ===== 设置面板 ===== */
+.overlay{position:fixed;inset:0;z-index:80;background:rgba(22,35,43,.42);backdrop-filter:blur(2px);display:flex;align-items:flex-start;justify-content:center;padding:60px 16px 24px;overflow:auto}
+.overlay[hidden]{display:none}
+.sheet{width:100%;max-width:520px;background:var(--surface);border-radius:var(--r-lg);box-shadow:0 28px 60px -24px rgba(22,35,43,.6);padding:20px 22px 22px}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.sheet-head h2{font-size:16px;font-weight:700}
+.sheet-desc{font-size:12.5px;color:var(--slate-2);margin-bottom:16px}
+.field{margin-bottom:13px}
+.field label{display:block;font-size:12px;color:var(--slate);margin-bottom:5px}
+.field input{
+  width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:#FAFBFB;
+  font-size:14px;color:var(--ink);transition:border-color .18s,background .18s;
+}
+.field input:focus{background:#fff;border-color:var(--jade);outline:none}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field .note{font-size:11.5px;color:var(--slate-2);margin-top:4px}
+.rule{height:1px;background:var(--line);margin:18px 0 16px}
+.danger-zone{display:flex;flex-wrap:wrap;gap:8px}
+.btn-danger{font-size:12.5px;padding:7px 12px;border:1px solid #E7CFCA;border-radius:7px;color:var(--seal);background:#FDF7F6}
+.btn-danger:hover{background:var(--seal-soft)}
+.sheet-foot{display:flex;gap:10px;margin-top:20px}
+.sheet-foot .btn-line{flex:0 0 auto;padding:10px 18px}
+.sheet-foot .btn-primary{flex:1;padding:12px;font-size:15px}
+
+/* ===== toast ===== */
+.toast{
+  position:fixed;left:50%;bottom:26px;transform:translate(-50%,14px);z-index:90;
+  background:var(--ink);color:#F1F5F4;font-size:13.5px;padding:11px 18px;border-radius:10px;
+  box-shadow:0 14px 34px -16px rgba(22,35,43,.8);opacity:0;pointer-events:none;transition:.26s;max-width:88vw;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ===== 响应式 ===== */
+@media (max-width:900px){
+  .punch-grid{grid-template-columns:minmax(0,1fr)}
+  .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .chart-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:560px){
+  .wrap{padding:16px 14px 56px}
+  .tabs{padding:0 14px;gap:18px}
+  .topbar-inner{padding:10px 14px}
+  .pop{display:none}
+  .panel{padding:18px 16px 20px}
+  .loc-row{gap:12px}
+  .ring-wrap{flex:0 0 118px;width:118px}
+  .loc-dist b{font-size:22px}
+  .day-body{grid-template-columns:1fr}
+  .day-cell + .day-cell{border-left:0;border-top:1px solid var(--line)}
+  .brand-sub{display:none}
+  .chart{height:238px}
+  .toast{bottom:18px}
+  .icon-btn{width:40px;height:40px}
+  .who-name{font-size:14px}
+  .mini{flex:1 1 auto;justify-content:center;min-height:38px;font-size:13px}
+  .loc-title{font-size:13px}
+  .loc-meta{font-size:12.5px;line-height:1.55}
+  .clock-sub{font-size:12.5px}
+  .punch-hint{font-size:13px;line-height:1.6}
+  .mini-cell .k{font-size:12px}
+  .rule-list li{font-size:13.5px}
+  .field input{font-size:16px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.001ms!important;transition-duration:.001ms!important}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="8.2" stroke="#18A087" stroke-width="1.7"/>
+          <path d="M12 7.4V12l3.4 2.1" stroke="#E8EFEC" stroke-width="1.7" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-name">出勤打卡台</div>
+        <div class="brand-sub">ATTENDANCE</div>
+      </div>
+    </div>
+    <div class="topbar-spacer"></div>
+    <div class="who" id="whoChip">
+      <div class="who-avatar" id="whoAvatar">?</div>
+      <div class="who-name" id="whoName">未设置姓名</div>
+    </div>
+    <button class="icon-btn" id="btnSettings" aria-label="设置">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+        <circle cx="12" cy="12" r="3.1"/>
+        <path d="M12 3.2v2.1M12 18.7v2.1M4.8 4.8l1.5 1.5M17.7 17.7l1.5 1.5M3.2 12h2.1M18.7 12h2.1M4.8 19.2l1.5-1.5M17.7 6.3l1.5-1.5"/>
+      </svg>
+    </button>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab is-on" data-view="punch" role="tab">打卡台</button>
+  <button class="tab" data-view="records" role="tab">打卡记录</button>
+  <button class="tab" data-view="stats" role="tab">出勤统计</button>
+</nav>
+
+<main class="wrap">
+
+  <!-- ===== 视图：打卡台 ===== -->
+  <section class="view is-active" id="view-punch">
+    <div class="punch-grid">
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="eyebrow">Today</div>
+            <div class="panel-date" id="panelDate">—</div>
+          </div>
+          <div class="chip" id="todayChip"><b>未打卡</b></div>
+        </div>
+
+        <div class="clock-block">
+          <div class="clock" id="clock">--:--<span class="clock-sec">--</span></div>
+          <div class="clock-sub" id="clockSub">当前时间 · 北京时间</div>
+          <div class="stamp" id="stamp"><span>已签到</span></div>
+        </div>
+
+        <div class="loc-row">
+          <div class="ring-wrap"><canvas id="ring" aria-label="定位距离示意图"></canvas></div>
+          <div class="loc-info">
+            <div class="loc-title">考勤点 · <b id="officeName">主办公区</b></div>
+            <div class="loc-dist"><b id="distNum">--</b> 米<span class="loc-tag wait" id="distTag">等待定位</span></div>
+            <div class="loc-meta">允许半径 <span id="radiusLabel">200</span> 米 · 定位精度 ±<span id="accLabel">--</span> 米</div>
+            <div class="loc-meta" id="locSource">尚未获取定位</div>
+            <div class="loc-actions">
+              <button class="mini" id="btnLocate">获取定位</button>
+              <button class="mini" id="btnOfficeHere">设为考勤点</button>
+              <button class="mini" id="btnDemo">定位不可用？</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="punch-actions">
+          <button class="btn-primary" id="btnPunch">签到</button>
+          <button class="btn-ghost" id="btnOffsite">外勤打卡（不在范围内时使用）</button>
+          <p class="punch-hint" id="punchHint">点击「获取定位」开始，定位成功后在范围内即可打卡。</p>
+        </div>
+      </section>
+
+      <div class="side">
+        <section class="card">
+          <div class="card-head">
+            <h2>今日明细</h2>
+            <span class="sub" id="dayHours"></span>
+          </div>
+          <ul class="punch-log" id="todayLog"></ul>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>本月概览</h2>
+            <span class="sub" id="monthLabel">—</span>
+          </div>
+          <div class="mini-stats" id="miniStats"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>考勤规则</h2>
+            <button class="btn-line" id="btnEditRules" style="padding:5px 11px;font-size:12.5px">修改</button>
+          </div>
+          <ul class="rule-list" id="ruleList"></ul>
+        </section>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ===== 视图：打卡记录 ===== -->
+  <section class="view" id="view-records">
+    <div class="toolbar">
+      <div class="seg" id="recordFilter">
+        <button class="is-on" data-filter="month">本月</button>
+        <button data-filter="all">全部</button>
+        <button data-filter="abnormal">仅异常</button>
+      </div>
+      <button class="btn-line" id="btnExport">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19.5h14"/>
+        </svg>
+        导出 CSV
+      </button>
+    </div>
+    <div id="recordsList"></div>
+  </section>
+
+  <!-- ===== 视图：出勤统计 ===== -->
+  <section class="view" id="view-stats">
+    <div class="kpi-grid" id="kpiGrid"></div>
+    <div class="chart-grid">
+      <section class="card">
+        <div class="card-head">
+          <h2>近 14 天在岗时长</h2>
+          <span class="sub">单位：小时</span>
+        </div>
+        <div class="chart" id="chartHours"></div>
+      </section>
+      <section class="card">
+        <div class="card-head">
+          <h2>打卡状态构成</h2>
+          <span class="sub">全部记录</span>
+        </div>
+        <div class="chart" id="chartStatus"></div>
+      </section>
+    </div>
+    <p class="foot-note">统计基于本机保存的打卡记录计算；「在岗时长」= 当日最后一次签退时间 − 当日首次签到时间。</p>
+  </section>
+
+</main>
+
+<!-- ===== 设置面板 ===== -->
+<div class="overlay" id="overlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-head">
+      <h2 id="sheetTitle">设置</h2>
+      <button class="icon-btn" id="btnCloseSheet" aria-label="关闭">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+          <path d="M6 6l12 12M18 6L6 18"/>
+        </svg>
+      </button>
+    </div>
+    <p class="sheet-desc">考勤点、半径与上下班时间都会影响打卡判定，改完点保存生效。</p>
+
+    <div class="field-row">
+      <div class="field">
+        <label for="inpName">姓名</label>
+        <input id="inpName" type="text" placeholder="如：林晓" maxlength="12">
+      </div>
+      <div class="field">
+        <label for="inpDept">部门</label>
+        <input id="inpDept" type="text" placeholder="如：行政部" maxlength="12">
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="inpOfficeName">考勤点名称</label>
+      <input id="inpOfficeName" type="text" placeholder="如：公司总部 A 座" maxlength="20">
+    </div>
+
+    <div class="field-row">
+      <div class="field">
+        <label for="inpRadius">允许半径（米）</label>
+        <input id="inpRadius" type="number" min="30" max="5000" step="10" value="200">
+      </div>
+      <div class="field">
+        <label for="inpCoords">考勤点坐标</label>
+        <input id="inpCoords" type="text" readonly value="未设置">
+        <div class="note"><button class="mini" style="border-color:var(--line);color:var(--jade);padding:2px 0" id="btnSetFromGps">用当前定位设为考勤点</button></div>
+      </div>
+    </div>
+
+    <div class="field-row">
+      <div class="field">
+        <label for="inpStart">上班时间（晚于此即迟到）</label>
+        <input id="inpStart" type="time" value="09:00">
+      </div>
+      <div class="field">
+        <label for="inpEnd">下班时间（早于此即早退）</label>
+        <input id="inpEnd" type="time" value="18:00">
+      </div>
+    </div>
+
+        <div class="field">
+      <label>安装到桌面</label>
+      <button class="btn-line" id="btnInstall" style="width:100%;justify-content:center;padding:10px">安装为应用（可离线打开）</button>
+      <div class="note">装好后桌面会出现图标，全屏运行、断网也能打开；打卡记录仍只保存在本机。</div>
+    </div>
+
+    <div class="rule"></div>
+    <p class="sheet-desc" style="margin-bottom:8px">数据只存在这台设备的浏览器里，清除浏览器数据会一并清掉。</p>
+    <div class="danger-zone">
+      <button class="btn-danger" id="btnSeed">载入示例数据</button>
+      <button class="btn-danger" id="btnClear">清空全部记录</button>
+    </div>
+
+    <div class="sheet-foot">
+      <button class="btn-line" id="btnCancel">取消</button>
+      <button class="btn-primary" id="btnSave">保存设置</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  'use strict';
+
+  var LS='kq_attendance_v2';
+  var WD=['周日','周一','周二','周三','周四','周五','周六'];
+  var ST={
+    normal:{t:'正常',c:'ok'},
+    late:{t:'迟到',c:'warn'},
+    early:{t:'早退',c:'warn'},
+    offsite:{t:'外勤',c:'info'},
+    miss:{t:'缺卡',c:'bad'}
+  };
+  var ABN={late:1,early:1,offsite:1};
+
+  function $(s,r){return (r||document).querySelector(s);}
+  function $$(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));}
+  function pad(n){return String(n).padStart(2,'0');}
+  function dateKey(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+  function fmtHM(ts){var d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes());}
+  function minOfDay(s){var p=String(s||'0:0').split(':');return (Number(p[0])||0)*60+(Number(p[1])||0);}
+  function monthPrefix(){return dateKey(new Date()).slice(0,7);}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+
+  var DEFAULT={
+    profile:{name:'',dept:''},
+    office:{name:'主办公区',lat:null,lng:null,radius:200},
+    schedule:{start:'09:00',end:'18:00'},
+    records:[]
+  };
+
+  var state=load();
+  var pos=null;            // {lat,lng,accuracy,ts,source}
+  var locating=false;
+  var pendingPunch=null;   // 'normal' | 'offsite'
+  var filter='month';
+  var chHours=null,chStatus=null;
+
+  function clone(o){return JSON.parse(JSON.stringify(o));}
+
+  function load(){
+    try{
+      var raw=localStorage.getItem(LS);
+      if(!raw) return clone(DEFAULT);
+      var s=JSON.parse(raw);
+      return {
+        profile:Object.assign({},DEFAULT.profile,s.profile||{}),
+        office:Object.assign({},DEFAULT.office,s.office||{}),
+        schedule:Object.assign({},DEFAULT.schedule,s.schedule||{}),
+        records:Array.isArray(s.records)?s.records:[]
+      };
+    }catch(e){ return clone(DEFAULT); }
+  }
+  function save(){
+    try{ localStorage.setItem(LS,JSON.stringify(state)); }
+    catch(e){ toast('浏览器禁止本地存储，本次数据无法保存'); }
+  }
+
+  /* ---------- 几何 ---------- */
+  function haversine(la1,lo1,la2,lo2){
+    var R=6371000,toRad=function(x){return x*Math.PI/180;};
+    var dLa=toRad(la2-la1),dLo=toRad(lo2-lo1);
+    var h=Math.sin(dLa/2)*Math.sin(dLa/2)+Math.cos(toRad(la1))*Math.cos(toRad(la2))*Math.sin(dLo/2)*Math.sin(dLo/2);
+    return 2*R*Math.asin(Math.min(1,Math.sqrt(h)));
+  }
+  function offsetPoint(lat,lng,meters,bearingDeg){
+    var R=6371000,br=bearingDeg*Math.PI/180;
+    var dLat=(meters*Math.cos(br))/R*180/Math.PI;
+    var dLng=(meters*Math.sin(br))/(R*Math.cos(lat*Math.PI/180))*180/Math.PI;
+    return {lat:lat+dLat,lng:lng+dLng};
+  }
+  function currentDistance(){
+    if(!pos||state.office.lat==null||state.office.lng==null) return null;
+    return haversine(pos.lat,pos.lng,Number(state.office.lat),Number(state.office.lng));
+  }
+
+  /* ---------- toast ---------- */
+  var toastTimer=null;
+  function toast(msg){
+    var el=$('#toast');
+    el.textContent=msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer=setTimeout(function(){el.classList.remove('show');},2600);
+  }
+
+  /* ---------- 今日状态 ---------- */
+  function todayRecords(){
+    var k=dateKey(new Date());
+    return state.records.filter(function(r){return r.date===k;}).sort(function(a,b){return a.ts-b.ts;});
+  }
+  function nextAction(){
+    var rs=todayRecords();
+    var hasIn=rs.some(function(r){return r.type==='in';});
+    var hasOut=rs.some(function(r){return r.type==='out';});
+    if(!hasIn) return {type:'in',label:'签到'};
+    if(!hasOut) return {type:'out',label:'签退'};
+    return null;
+  }
+  function statusFor(type,ts){
+    var d=new Date(ts);
+    var m=d.getHours()*60+d.getMinutes();
+    if(type==='in') return m>minOfDay(state.schedule.start)?'late':'normal';
+    return m<minOfDay(state.schedule.end)?'early':'normal';
+  }
+  function dayStats(key){
+    var rs=state.records.filter(function(r){return r.date===key;}).sort(function(a,b){return a.ts-b.ts;});
+    var inR=null,outR=null,i;
+    for(i=0;i<rs.length;i++){ if(rs[i].type==='in'){inR=rs[i];break;} }
+    for(i=rs.length-1;i>=0;i--){ if(rs[i].type==='out'){outR=rs[i];break;} }
+    var hours=null;
+    if(inR&&outR&&outR.ts>inR.ts) hours=(outR.ts-inR.ts)/3600000;
+    return {rs:rs,inR:inR,outR:outR,hours:hours};
+  }
+
+  /* ---------- 定位 ---------- */
+  function setSrcText(t){
+    var el=$('#locSource');
+    if(el) el.textContent=t;
+  }
+  function locate(){
+    if(locating) return;
+    if(!navigator.geolocation){
+      setSrcText('此浏览器不支持定位接口，可用「定位不可用？」里的模拟位置体验流程');
+      toast('此浏览器不支持定位');
+      return;
+    }
+    locating=true;
+    var btn=$('#btnLocate');
+    btn.textContent='定位中…';
+    setSrcText('正在向浏览器请求位置授权…');
+    var settled=false;
+    var finish=function(){locating=false;btn.textContent='重新定位';};
+    var hardStop=setTimeout(function(){
+      if(settled) return;
+      settled=true; finish();
+      onLocateFail('定位超时');
+    },15000);
+    navigator.geolocation.getCurrentPosition(function(p){
+      if(settled) return;
+      settled=true; clearTimeout(hardStop); finish();
+      pos={
+        lat:p.coords.latitude,
+        lng:p.coords.longitude,
+        accuracy:Math.round(p.coords.accuracy||0),
+        ts:Date.now(),
+        source:'gps'
+      };
+      setSrcText('GPS 定位 · '+fmtHM(pos.ts)+' 取得');
+      renderPunch();
+      toast('定位成功');
+      if(pendingPunch){ var mode=pendingPunch; pendingPunch=null; doPunch(mode==='offsite'); }
+    },function(err){
+      if(settled) return;
+      settled=true; clearTimeout(hardStop); finish();
+      var map={1:'定位权限被拒绝',2:'无法获取位置',3:'定位超时'};
+      onLocateFail(map[err.code]||'定位失败');
+    },{enableHighAccuracy:true,timeout:12000,maximumAge:0});
+  }
+  function onLocateFail(reason){
+    setSrcText(reason+'。浏览器只在 HTTPS 或 localhost 下允许定位，直接双击打开本地文件常被拒绝；可换成 http 本地服务打开，或点「定位不可用？」用模拟位置体验。');
+    renderPunch();
+    toast(reason+'，可查看定位提示');
+    if(pendingPunch){
+      pendingPunch=null;
+      $('#punchHint').textContent='没能拿到定位，签到未完成。请处理定位权限后用「定位不可用？」模拟位置试流程。';
+    }
+  }
+
+  function ensureOfficeForDemo(){
+    if(state.office.lat==null||state.office.lng==null){
+      state.office.lat=26.0745;
+      state.office.lng=119.2965;
+      state.office.name='示例考勤点';
+      save();
+      fillSettingsForm();
+      toast('已生成一个示例考勤点，可在设置里改成真实地址');
+    }
+  }
+  function showDemoRow(){
+    if($('#demoRow')) { $('#demoRow').hidden=false; return; }
+    var row=document.createElement('div');
+    row.className='loc-actions';
+    row.id='demoRow';
+    row.innerHTML='<button class="mini" data-demo="in">模拟：范围内</button>'+
+                  '<button class="mini" data-demo="out">模拟：范围外</button>';
+    var anchor=$('#btnDemo').parentNode;
+    anchor.parentNode.insertBefore(row,anchor.nextSibling);
+    row.addEventListener('click',function(e){
+      var b=e.target.closest('[data-demo]');
+      if(!b) return;
+      ensureOfficeForDemo();
+      var radius=Number(state.office.radius)||200;
+      var base={lat:Number(state.office.lat),lng:Number(state.office.lng)};
+      var wantOut=b.getAttribute('data-demo')==='out';
+      var meters=wantOut?(radius*1.6+Math.random()*radius*0.8):(radius*(0.3+Math.random()*0.45));
+      var p=offsetPoint(base.lat,base.lng,meters,Math.random()*360);
+      pos={lat:p.lat,lng:p.lng,accuracy:8,ts:Date.now(),source:'demo'};
+      setSrcText('模拟坐标 · 仅供体验流程，不代表真实位置');
+      renderPunch();
+      toast(wantOut?'已模拟到范围外位置':'已模拟到范围内位置');
+    });
+  }
+
+  /* ---------- 打卡 ---------- */
+  function doPunch(offsite){
+    var act=nextAction();
+    if(!act){ toast('今日签到与签退都已完成'); return; }
+    var dist=currentDistance();
+    var radius=Number(state.office.radius)||200;
+    if(!pos&&!offsite){ pendingPunch='normal'; locate(); return; }
+    if(!offsite&&pos&&dist!=null&&dist>radius){
+      toast('距离考勤点 '+Math.round(dist)+' 米，超出 '+radius+' 米范围，无法打卡');
+      return;
+    }
+    var ts=Date.now();
+    var rec={
+      id:ts.toString(36)+Math.random().toString(36).slice(2,6),
+      date:dateKey(new Date()),
+      type:act.type,
+      ts:ts,
+      time:fmtHM(ts),
+      lat:pos?pos.lat:null,
+      lng:pos?pos.lng:null,
+      accuracy:pos?pos.accuracy:null,
+      distance:dist==null?null:Math.round(dist),
+      source:pos?pos.source:'none',
+      status:offsite?'offsite':statusFor(act.type,ts)
+    };
+    state.records.push(rec);
+    save();
+    showStamp(offsite?'外勤':(act.type==='in'?'已签到':'已签退'));
+    renderAll();
+    var st=ST[rec.status];
+    toast((offsite?'外勤':act.label)+'成功 · '+rec.time+(rec.distance!=null?' · '+rec.distance+' 米':'')+' · '+st.t);
+  }
+  function showStamp(text){
+    var el=$('#stamp');
+    el.querySelector('span').textContent=text;
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+    clearTimeout(showStamp._t);
+    showStamp._t=setTimeout(function(){el.classList.remove('show');},4200);
+  }
+
+  /* ---------- 定位环 ---------- */
+  function drawRing(){
+    var c=$('#ring');
+    if(!c) return;
+    var rect=c.getBoundingClientRect();
+    var size=Math.max(80,Math.round(rect.width||150));
+    var dpr=window.devicePixelRatio||1;
+    if(c.width!==Math.round(size*dpr)){
+      c.width=Math.round(size*dpr);
+      c.height=Math.round(size*dpr);
+    }
+    var ctx=c.getContext('2d');
+    if(!ctx) return;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,size,size);
+    var cx=size/2,cy=size/2,R=size*0.36;
+    var radius=Number(state.office.radius)||200;
+    var dist=currentDistance();
+    var inRange=dist!=null&&dist<=radius;
+
+    ctx.lineWidth=1;
+    ctx.strokeStyle='rgba(232,239,236,.10)';
+    [0.42,0.72].forEach(function(f){
+      ctx.beginPath();ctx.arc(cx,cy,R*f,0,Math.PI*2);ctx.stroke();
+    });
+    ctx.strokeStyle='rgba(232,239,236,.07)';
+    ctx.beginPath();
+    ctx.moveTo(cx-R*0.94,cy);ctx.lineTo(cx+R*0.94,cy);
+    ctx.moveTo(cx,cy-R*0.94);ctx.lineTo(cx,cy+R*0.94);
+    ctx.stroke();
+
+    ctx.beginPath();ctx.arc(cx,cy,R,0,Math.PI*2);
+    ctx.fillStyle=dist==null?'rgba(232,239,236,.03)':(inRange?'rgba(24,160,135,.08)':'rgba(179,58,43,.08)');
+    ctx.fill();
+    ctx.setLineDash([5,5]);
+    ctx.lineWidth=1.4;
+    ctx.strokeStyle=inRange?'rgba(24,160,135,.9)':'rgba(232,239,236,.32)';
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.beginPath();ctx.arc(cx,cy,7.4,0,Math.PI*2);
+    ctx.strokeStyle='rgba(232,239,236,.35)';ctx.lineWidth=1;ctx.stroke();
+    ctx.beginPath();ctx.arc(cx,cy,3,0,Math.PI*2);ctx.fillStyle='#E8EFEC';ctx.fill();
+
+    if(dist!=null){
+      var ratio=dist/radius;
+      var r=ratio<=1?ratio*R*0.9:R+Math.min((ratio-1)*R*0.28,R*0.24);
+      var ang=-Math.PI/3;
+      var px=cx+Math.cos(ang)*r,py=cy+Math.sin(ang)*r;
+      ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(px,py);
+      ctx.strokeStyle=inRange?'rgba(24,160,135,.5)':'rgba(179,58,43,.5)';
+      ctx.lineWidth=1;ctx.setLineDash([2,3]);ctx.stroke();ctx.setLineDash([]);
+      ctx.beginPath();ctx.arc(px,py,7,0,Math.PI*2);
+      ctx.fillStyle=inRange?'rgba(24,160,135,.2)':'rgba(179,58,43,.2)';ctx.fill();
+      ctx.beginPath();ctx.arc(px,py,3.4,0,Math.PI*2);
+      ctx.fillStyle=inRange?'#2BC0A3':'#E0674F';ctx.fill();
+    }
+
+    ctx.font='500 10px "Noto Sans SC",sans-serif';
+    ctx.fillStyle='rgba(232,239,236,.42)';
+    ctx.textAlign='left';ctx.textBaseline='bottom';
+    ctx.fillText(radius+'m',cx+R*0.66,cy-R*0.78);
+  }
+
+  /* ---------- 渲染：打卡台 ---------- */
+  function renderHeader(){
+    var n=state.profile.name||'未设置姓名';
+    $('#whoName').textContent=n;
+    $('#whoAvatar').textContent=n==='未设置姓名'?'?':n.slice(0,1);
+    var d=new Date();
+    $('#panelDate').textContent=d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日 '+WD[d.getDay()];
+    $('#monthLabel').textContent=(d.getMonth()+1)+' 月';
+  }
+  function renderPunch(){
+    var act=nextAction();
+    var rs=todayRecords();
+    var chip=$('#todayChip');
+    var btn=$('#btnPunch');
+    var hint=$('#punchHint');
+    hint.classList.remove('warn');
+
+    if(!act){
+      chip.className='chip is-done';
+      chip.innerHTML='<b>已完成</b>';
+    }else if(rs.length){
+      chip.className='chip is-on';
+      chip.innerHTML='<b>'+(act.type==='out'?'已签到':'已签退')+'</b>';
+    }else{
+      chip.className='chip';
+      chip.innerHTML='<b>未打卡</b>';
+    }
+
+    var dist=currentDistance();
+    var radius=Number(state.office.radius)||200;
+    $('#officeName').textContent=state.office.name||'未命名考勤点';
+    $('#radiusLabel').textContent=radius;
+    $('#accLabel').textContent=pos?(pos.accuracy||'--'):'--';
+
+    var distNum=$('#distNum'),tag=$('#distTag');
+    if(dist==null){
+      distNum.textContent='--';
+      tag.className='loc-tag wait';
+      tag.textContent=pos?'未设考勤点':'等待定位';
+    }else{
+      distNum.textContent=Math.round(dist);
+      if(dist<=radius){
+        tag.className='loc-tag ok';
+        tag.textContent='在范围内';
+      }else{
+        tag.className='loc-tag bad';
+        tag.textContent='超出范围';
+      }
+    }
+
+    if(!act){
+      btn.textContent='今日已完成';
+      btn.disabled=true;
+      hint.textContent='签到与签退都已完成，记录可在「打卡记录」查看或导出。';
+    }else if(!pos){
+      btn.disabled=false;
+      btn.textContent='获取定位并'+act.label;
+      hint.textContent='还没有位置。点按钮会先向浏览器申请定位；如在范围内，定位成功后自动继续'+act.label+'。';
+    }else if(state.office.lat==null){
+      btn.disabled=false;
+      btn.textContent=act.label;
+      hint.textContent='还没设置考勤点。点「设为考勤点」把当前位置作为考勤点后再打卡。';
+    }else if(dist>radius){
+      btn.disabled=true;
+      btn.textContent=act.label;
+      hint.classList.add('warn');
+      hint.textContent='距考勤点 '+Math.round(dist)+' 米，超出 '+radius+' 米范围，已禁止打卡。确属外勤请用下方外勤打卡。';
+    }else{
+      btn.disabled=false;
+      btn.textContent=act.label;
+      hint.textContent='当前在考勤范围内，可直接'+act.label+'。';
+    }
+
+    drawRing();
+    renderToday(act);
+  }
+  function renderToday(act){
+    var rs=todayRecords();
+    var inR=rs.find(function(r){return r.type==='in';})||null;
+    var outR=rs.slice().reverse().find(function(r){return r.type==='out';})||null;
+    var ul=$('#todayLog');
+    var rows='';
+    rows+=logRow('签到',inR);
+    rows+=logRow('签退',outR);
+    if(!inR&&!outR){
+      rows='<li style="border:0;padding:6px 0;color:var(--slate-2);font-size:13px">今天还没有打卡记录</li>';
+    }
+    ul.innerHTML=rows;
+
+    var hoursEl=$('#dayHours');
+    if(inR&&outR&&outR.ts>inR.ts){
+      hoursEl.textContent='在岗 '+((outR.ts-inR.ts)/3600000).toFixed(1)+' h';
+      hoursEl.className='tag-hours';
+    }else{
+      hoursEl.textContent='';
+      hoursEl.className='sub';
+    }
+  }
+  function logRow(label,rec){
+    if(!rec){
+      return '<li><span class="log-type">'+label+'</span>'+
+             '<span class="log-time muted">--:--</span>'+
+             '<span class="log-dist">未打卡</span></li>';
+    }
+    var st=ST[rec.status]||ST.normal;
+    return '<li><span class="log-type">'+label+'</span>'+
+           '<span class="log-time">'+rec.time+'</span>'+
+           '<span class="log-dist">'+(rec.distance==null?'无坐标':rec.distance+' 米')+'</span>'+
+           '<span class="pill '+st.c+'">'+st.t+'</span></li>';
+  }
+  function renderMiniStats(){
+    var mk=monthPrefix();
+    var keys=Array.from(new Set(state.records.filter(function(r){return r.date.indexOf(mk)===0;}).map(function(r){return r.date;})));
+    var days=keys.length,onTime=0,inCount=0,hSum=0,hN=0,abn=0;
+    keys.forEach(function(k){
+      var s=dayStats(k);
+      if(s.inR){ inCount++; if(s.inR.status==='normal') onTime++; }
+      if(s.hours!=null){ hSum+=s.hours; hN++; }
+      s.rs.forEach(function(r){ if(ABN[r.status]) abn++; });
+    });
+    var rate=inCount?Math.round(onTime/inCount*100):0;
+    var avg=hN?hSum/hN:0;
+    $('#miniStats').innerHTML=
+      cell('出勤天数',days,'<small>天</small>')+
+      cell('准时率',rate,'<small>%</small>')+
+      cell('平均在岗',avg.toFixed(1),'<small>h</small>')+
+      cell('异常次数',abn,'<small>次</small>');
+
+    function cell(k,v,u){
+      return '<div class="mini-cell"><div class="k">'+k+'</div><div class="v">'+v+u+'</div></div>';
+    }
+  }
+  function renderRules(){
+    var host=$('#ruleList');
+    if(!host) return;
+    var radius=state.office.radius||200;
+    var start=state.schedule.start||'09:00';
+    var end=state.schedule.end||'18:00';
+    var hasCoords=state.office.lat!=null&&state.office.lng!=null;
+    var rows=[
+      ['考勤点',esc(state.office.name||'未命名考勤点')+(hasCoords?'':' · 未设坐标')],
+      ['允许半径',radius+' 米'],
+      ['上下班时间',start+' — '+end],
+      ['迟到与早退','晚于 '+start+' / 早于 '+end]
+    ];
+    host.innerHTML=rows.map(function(r){
+      return '<li><span class="k">'+r[0]+'</span><span class="v">'+r[1]+'</span></li>';
+    }).join('');
+  }
+
+  /* ---------- 渲染：记录 ---------- */
+  function renderRecords(){
+    var host=$('#recordsList');
+    var keys=Array.from(new Set(state.records.map(function(r){return r.date;}))).sort().reverse();
+    var list=keys.filter(function(k){
+      if(filter==='all') return true;
+      if(filter==='month') return k.indexOf(monthPrefix())===0;
+      return dayStats(k).rs.some(function(r){return ABN[r.status];});
+    });
+
+    if(!list.length){
+      host.innerHTML='<div class="empty">'+
+        '<p>'+(filter==='abnormal'?'本月没有异常打卡。':'还没有打卡记录。')+'<br>'+
+        '<span class="hint">去「打卡台」获取定位并打卡，或先用示例数据看看统计效果。</span></p>'+
+        '<button class="btn-line" id="btnSeedEmpty">载入示例数据</button></div>';
+      var b=$('#btnSeedEmpty');
+      if(b) b.addEventListener('click',seedDemo);
+      return;
+    }
+
+    var html='';
+    list.forEach(function(k){
+      var s=dayStats(k);
+      var d=new Date(k+'T00:00:00');
+      var hoursTxt=s.hours!=null?s.hours.toFixed(1)+' h':'—';
+      html+='<article class="day">'+
+        '<div class="day-head">'+
+          '<span class="day-date">'+k.slice(5).replace('-','月')+'日</span>'+
+          '<span class="day-wd">'+WD[d.getDay()]+'</span>'+
+          '<span class="day-hours">在岗 '+hoursTxt+'</span>'+
+        '</div>'+
+        '<div class="day-body">'+
+          dayCell('签到',s.inR)+
+          dayCell('签退',s.outR)+
+        '</div>'+
+      '</article>';
+    });
+    host.innerHTML=html;
+  }
+  function dayCell(label,rec){
+    if(!rec){
+      return '<div class="day-cell"><div class="k">'+label+'</div>'+
+             '<div class="v" style="color:var(--slate-2)">缺卡</div></div>';
+    }
+    var st=ST[rec.status]||ST.normal;
+    return '<div class="day-cell"><div class="k">'+label+
+           '<span class="pill '+st.c+'">'+st.t+'</span></div>'+
+           '<div class="v">'+rec.time+
+           '<span class="m">'+(rec.distance==null?'无坐标':rec.distance+' 米')+'</span></div></div>';
+  }
+
+  /* ---------- 渲染：统计 ---------- */
+  function renderStats(){
+    var keys=Array.from(new Set(state.records.map(function(r){return r.date;})));
+    var mk=monthPrefix();
+    var mkeys=keys.filter(function(k){return k.indexOf(mk)===0;});
+    var days=mkeys.length,onTime=0,inCount=0,hSum=0,hN=0,abn=0;
+    mkeys.forEach(function(k){
+      var s=dayStats(k);
+      if(s.inR){ inCount++; if(s.inR.status==='normal') onTime++; }
+      if(s.hours!=null){ hSum+=s.hours; hN++; }
+      s.rs.forEach(function(r){ if(ABN[r.status]) abn++; });
+    });
+    $('#kpiGrid').innerHTML=
+      kpi('出勤天数',days,'<small>天</small>','本月有签到记录的工作日')+
+      kpi('准时率',inCount?Math.round(onTime/inCount*100):0,'<small>%</small>','签到未迟到的占比')+
+      kpi('平均在岗',hN?(hSum/hN).toFixed(1):'0.0','<small>h</small>','仅统计签到签退齐全的天')+
+      kpi('异常次数',abn,'<small>次</small>','迟到 / 早退 / 外勤');
+
+    /* 近 14 天 */
+    var daysArr=[];
+    var base=new Date();base.setHours(0,0,0,0);
+    for(var i=13;i>=0;i--){
+      var d=new Date(base.getTime());d.setDate(d.getDate()-i);
+      daysArr.push(d);
+    }
+    var labels=[],vals=[],abnFlags=[];
+    daysArr.forEach(function(d){
+      var k=dateKey(d);
+      var s=dayStats(k);
+      labels.push(pad(d.getMonth()+1)+'/'+pad(d.getDate()));
+      vals.push(s.hours!=null?Number(s.hours.toFixed(2)):0);
+      abnFlags.push(s.rs.some(function(r){return ABN[r.status];}));
+    });
+
+    /* 状态构成 */
+    var cnt={normal:0,late:0,early:0,offsite:0};
+    state.records.forEach(function(r){ if(cnt[r.status]!=null) cnt[r.status]++; });
+    var pieData=[
+      {value:cnt.normal,name:'正常',itemStyle:{color:'#0E7C66'}},
+      {value:cnt.late,name:'迟到',itemStyle:{color:'#A9711A'}},
+      {value:cnt.early,name:'早退',itemStyle:{color:'#C08A3E'}},
+      {value:cnt.offsite,name:'外勤',itemStyle:{color:'#5B7D8C'}}
+    ].filter(function(x){return x.value>0;});
+
+    if(!window.echarts){
+      $('#chartHours').innerHTML=barFallback(labels,vals,abnFlags);
+      $('#chartStatus').innerHTML='<p class="chart-fallback" style="font-size:12.5px;color:var(--slate)">图表库未能加载（可能处于离线状态）。文字摘要：正常 '+
+        cnt.normal+' 次，迟到 '+cnt.late+' 次，早退 '+cnt.early+' 次，外勤 '+cnt.offsite+' 次。</p>';
+      return;
+    }
+
+    if(!chHours){ chHours=echarts.init($('#chartHours'),null,{renderer:'canvas'}); }
+    chHours.setOption({
+      animationDuration:520,
+      grid:{left:6,right:14,top:26,bottom:6,containLabel:true},
+      tooltip:{
+        trigger:'axis',
+        backgroundColor:'#16232B',borderWidth:0,
+        textStyle:{color:'#E8EFEC',fontSize:12},
+        formatter:function(p){
+          var v=p[0].value;
+          return p[0].axisValue+'　'+(v?v.toFixed(1)+' 小时':'无记录');
+        }
+      },
+      xAxis:{
+        type:'category',data:labels,
+        axisLine:{lineStyle:{color:'#DDE3E1'}},
+        axisTick:{show:false},
+        axisLabel:{color:'#8A989D',fontSize:10.5,interval:'auto'}
+      },
+      yAxis:{
+        type:'value',
+        axisLine:{show:false},axisTick:{show:false},
+        axisLabel:{color:'#8A989D',fontSize:10.5},
+        splitLine:{lineStyle:{color:'#EEF1F0',type:'dashed'}}
+      },
+      series:[{
+        type:'bar',
+        barMaxWidth:16,
+        data:vals.map(function(v,i){
+          return {value:v,itemStyle:{color:abnFlags[i]?'#A9711A':'#0E7C66',borderRadius:[3,3,0,0],opacity:v?1:.16}};
+        }),
+        markLine:{
+          silent:true,symbol:'none',
+          data:[{yAxis:9}],
+          lineStyle:{color:'#B33A2B',type:'dashed',width:1,opacity:.6},
+          label:{formatter:'标准 9h',color:'#B33A2B',fontSize:10,position:'insideEndTop'}
+        }
+      }]
+    },true);
+
+    if(!chStatus){ chStatus=echarts.init($('#chartStatus'),null,{renderer:'canvas'}); }
+    chStatus.setOption({
+      animationDuration:520,
+      tooltip:{trigger:'item',backgroundColor:'#16232B',borderWidth:0,textStyle:{color:'#E8EFEC',fontSize:12},formatter:'{b}：{c} 次（{d}%）'},
+      legend:{bottom:0,icon:'circle',itemWidth:7,itemHeight:7,textStyle:{color:'#5B6C73',fontSize:11}},
+      series:[{
+        type:'pie',
+        radius:['56%','78%'],
+        center:['50%','44%'],
+        avoidLabelOverlap:true,
+        label:{show:false},
+        itemStyle:{borderColor:'#fff',borderWidth:2},
+        data:pieData.length?pieData:[{value:1,name:'暂无记录',itemStyle:{color:'#EEF1F0'}}]
+      }]
+    },true);
+  }
+  function kpi(k,v,u,d){
+    return '<div class="kpi"><div class="k">'+k+'</div><div class="v">'+v+u+'</div><div class="d">'+d+'</div></div>';
+  }
+  function barFallback(labels,vals,abnFlags){
+    var max=Math.max.apply(null,vals.concat([9]));
+    var rows=labels.map(function(l,i){
+      var w=Math.max(2,Math.round(vals[i]/max*100));
+      return '<div class="fb-row"><span>'+l+'</span>'+
+        '<div class="fb-bar'+(abnFlags[i]?' abn':'')+'" style="width:'+w+'px"></div>'+
+        '<span>'+vals[i].toFixed(1)+'</span></div>';
+    }).join('');
+    return '<div class="chart-fallback">'+rows+'</div>';
+  }
+
+  /* ---------- 导出 ---------- */
+  function exportCsv(){
+    var keys=Array.from(new Set(state.records.map(function(r){return r.date;}))).sort().reverse();
+    if(!keys.length){ toast('还没有记录可导出'); return; }
+    var head=['日期','星期','签到时间','签到状态','签到距离(米)','签退时间','签退状态','签退距离(米)','在岗小时','姓名','部门'];
+    var lines=[head.join(',')];
+    keys.forEach(function(k){
+      var s=dayStats(k);
+      var d=new Date(k+'T00:00:00');
+      lines.push([
+        k,WD[d.getDay()],
+        s.inR?s.inR.time:'', s.inR?(ST[s.inR.status]||ST.normal).t:'', s.inR&&s.inR.distance!=null?s.inR.distance:'',
+        s.outR?s.outR.time:'', s.outR?(ST[s.outR.status]||ST.normal).t:'', s.outR&&s.outR.distance!=null?s.outR.distance:'',
+        s.hours!=null?s.hours.toFixed(2):'',
+        state.profile.name||'', state.profile.dept||''
+      ].join(','));
+    });
+    var blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});
+    var url=URL.createObjectURL(blob);
+    var a=document.createElement('a');
+    a.href=url;
+    a.download='考勤记录_'+dateKey(new Date())+'.csv';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function(){URL.revokeObjectURL(url);a.remove();},1600);
+    toast('已导出 '+keys.length+' 天的记录');
+  }
+
+  /* ---------- 设置 ---------- */
+  function fillSettingsForm(){
+    $('#inpName').value=state.profile.name||'';
+    $('#inpDept').value=state.profile.dept||'';
+    $('#inpOfficeName').value=state.office.name||'';
+    $('#inpRadius').value=state.office.radius||200;
+    $('#inpStart').value=state.schedule.start||'09:00';
+    $('#inpEnd').value=state.schedule.end||'18:00';
+    $('#inpCoords').value=(state.office.lat==null||state.office.lng==null)
+      ? '未设置'
+      : Number(state.office.lat).toFixed(5)+', '+Number(state.office.lng).toFixed(5);
+  }
+  function openSheet(){
+    fillSettingsForm();
+    $('#overlay').hidden=false;
+    document.body.style.overflow='hidden';
+    setTimeout(function(){ $('#inpName').focus(); },60);
+  }
+  function closeSheet(){
+    $('#overlay').hidden=true;
+    document.body.style.overflow='';
+  }
+  function saveSettings(){
+    var radius=Number($('#inpRadius').value);
+    if(!isFinite(radius)||radius<20||radius>5000){
+      toast('半径请填 20–5000 米之间的数值');
+      return;
+    }
+    state.profile.name=$('#inpName').value.trim().slice(0,12);
+    state.profile.dept=$('#inpDept').value.trim().slice(0,12);
+    state.office.name=$('#inpOfficeName').value.trim().slice(0,20)||'主办公区';
+    state.office.radius=Math.round(radius);
+    state.schedule.start=$('#inpStart').value||'09:00';
+    state.schedule.end=$('#inpEnd').value||'18:00';
+    save();
+    closeSheet();
+    renderAll();
+    toast('设置已保存');
+  }
+  function setOfficeFromGps(){
+    if(!pos){ toast('先获取一次定位'); locate(); return; }
+    state.office.lat=pos.lat;
+    state.office.lng=pos.lng;
+    save();
+    fillSettingsForm();
+    renderAll();
+    toast('已把当前位置设为考勤点');
+  }
+
+  function seedDemo(){
+    var made=0;
+    var base=new Date();base.setHours(0,0,0,0);
+    for(var i=1;i<=34&&made<20;i++){
+      var d=new Date(base.getTime());d.setDate(d.getDate()-i);
+      var wd=d.getDay();
+      if(wd===0||wd===6) continue;
+      if(state.records.some(function(r){return r.date===dateKey(d);})) continue;
+      var key=dateKey(d);
+      var late=Math.random()<0.18;
+      var inMin=9*60-16+Math.round(Math.random()*8)+(late?22:0);
+      var outMin=18*60+2+Math.round(Math.random()*58)-(Math.random()<0.12?45:0);
+      var outsite=Math.random()<0.08;
+      var radius=Number(state.office.radius)||200;
+      var inTs=d.getTime()+inMin*60000;
+      var outTs=d.getTime()+outMin*60000;
+      var dIn=(outsite?radius*1.4+Math.random()*radius:radius*(0.08+Math.random()*0.6));
+      state.records.push({
+        id:inTs.toString(36)+Math.random().toString(36).slice(2,5),
+        date:key,type:'in',ts:inTs,time:fmtHM(inTs),
+        lat:null,lng:null,accuracy:12,distance:Math.round(dIn),
+        source:'demo',status:outsite?'offsite':statusFor('in',inTs)
+      });
+      state.records.push({
+        id:outTs.toString(36)+Math.random().toString(36).slice(2,5),
+        date:key,type:'out',ts:outTs,time:fmtHM(outTs),
+        lat:null,lng:null,accuracy:12,distance:Math.round(radius*(0.08+Math.random()*0.6)),
+        source:'demo',status:outsite?'offsite':statusFor('out',outTs)
+      });
+      made++;
+    }
+    state.records.sort(function(a,b){return a.ts-b.ts;});
+    save();
+    renderAll();
+    toast('已载入 '+made+' 天示例数据');
+  }
+
+  /* ---------- 总渲染 ---------- */
+  function renderAll(){
+    renderHeader();
+    renderPunch();
+    renderMiniStats();
+    renderRules();
+    renderRecords();
+    if($('#view-stats').classList.contains('is-active')) renderStats();
+  }
+
+  function switchView(v){
+    $$('.tab').forEach(function(t){t.classList.toggle('is-on',t.getAttribute('data-view')===v);});
+    $$('.view').forEach(function(s){s.classList.toggle('is-active',s.id==='view-'+v);});
+    if(v==='stats'){
+      renderStats();
+      requestAnimationFrame(function(){
+        if(chHours) chHours.resize();
+        if(chStatus) chStatus.resize();
+      });
+    }
+    if(v==='records') renderRecords();
+  }
+
+  /* ---------- 事件 ---------- */
+  function bind(){
+    $$('.tab').forEach(function(t){
+      t.addEventListener('click',function(){
+        var v=t.getAttribute('data-view');
+        switchView(v);
+        try{ history.replaceState(null,'','#'+v); }catch(e){ /* file:// 下不允许改历史记录 */ }
+      });
+    });
+
+    $('#btnLocate').addEventListener('click',locate);
+    $('#btnOfficeHere').addEventListener('click',function(){
+      if(!pos){ toast('先获取定位，再把该位置设为考勤点'); locate(); return; }
+      setOfficeFromGps();
+    });
+    $('#btnDemo').addEventListener('click',showDemoRow);
+    $('#btnPunch').addEventListener('click',function(){
+      if($('#btnPunch').disabled) return;
+      if(!pos){ pendingPunch='normal'; locate(); return; }
+      doPunch(false);
+    });
+    $('#btnOffsite').addEventListener('click',function(){
+      if(!pos){ pendingPunch='offsite'; locate(); return; }
+      doPunch(true);
+    });
+
+    $('#btnSettings').addEventListener('click',openSheet);
+    $('#btnEditRules').addEventListener('click',openSheet);
+    $('#btnCloseSheet').addEventListener('click',closeSheet);
+    $('#btnCancel').addEventListener('click',closeSheet);
+    $('#btnSave').addEventListener('click',saveSettings);
+    $('#btnSetFromGps').addEventListener('click',setOfficeFromGps);
+    $('#overlay').addEventListener('click',function(e){ if(e.target===$('#overlay')) closeSheet(); });
+    document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&!$('#overlay').hidden) closeSheet(); });
+
+    $('#btnClear').addEventListener('click',function(){
+      if(!state.records.length){ toast('本来就没有记录'); return; }
+      if(confirm('确定清空全部 '+state.records.length+' 条打卡记录？清空后无法恢复。')){
+        state.records=[];
+        save();
+        renderAll();
+        toast('记录已清空');
+      }
+    });
+    $('#btnSeed').addEventListener('click',function(){
+      if(state.records.length){
+        if(!confirm('现有记录保留，追加约 20 个工作日示例数据，继续？')) return;
+      }
+      seedDemo();
+      closeSheet();
+    });
+
+    var filterBox=$('#recordFilter');
+    filterBox.addEventListener('click',function(e){
+      var b=e.target.closest('button[data-filter]');
+      if(!b) return;
+      filter=b.getAttribute('data-filter');
+      $$('button',filterBox).forEach(function(x){x.classList.toggle('is-on',x===b);});
+      renderRecords();
+    });
+    $('#btnExport').addEventListener('click',exportCsv);
+
+    var rt=null;
+    window.addEventListener('resize',function(){
+      drawRing();
+      clearTimeout(rt);
+      rt=setTimeout(function(){
+        if(chHours) chHours.resize();
+        if(chStatus) chStatus.resize();
+      },160);
+    });
+  }
+
+  function tick(){
+    var d=new Date();
+    var h=$('#clock');
+    if(!h) return;
+    h.innerHTML=pad(d.getHours())+':'+pad(d.getMinutes())+
+      '<span class="clock-sec">'+pad(d.getSeconds())+'</span>';
+    if(d.getSeconds()===0){
+      renderHeader();
+      renderPunch();
+    }
+  }
+
+  /* ---------- 启动 ---------- */
+  renderHeader();
+  renderPunch();
+  renderMiniStats();
+  renderRules();
+  renderRecords();
+  bind();
+  tick();
+  setInterval(tick,1000);
+
+  var hash=(location.hash||'').replace('#','');
+  if(hash&&$('#view-'+hash)) switchView(hash);
+  if(!state.profile.name) setTimeout(function(){ toast('点右上角设置填姓名，并用「设为考勤点」标记办公地点'); },900);
+  state.profile.name='林晓'; state.profile.dept='行政部';
+  state.office={name:'公司总部 A 座',lat:26.0745,lng:119.2965,radius:200};
+  save();
+  pos={lat:26.0753,lng:119.2972,accuracy:12,ts:Date.now(),source:'gps'};
+  setSrcText('GPS 定位 · ' + fmtHM(Date.now()) + ' 取得');
+  renderAll();
+  doPunch(false);
+
+  /* ---------- PWA：安装与离线 ---------- */
+  var deferredPrompt = null;
+  window.addEventListener('beforeinstallprompt', function(e){
+    e.preventDefault();
+    deferredPrompt = e;
+  });
+  window.addEventListener('appinstalled', function(){ deferredPrompt = null; });
+
+  var installBtn = document.getElementById('btnInstall');
+  if (installBtn) {
+    installBtn.addEventListener('click', function(){
+      if (window.matchMedia('(display-mode: standalone)').matches) {
+        toast('已经在应用模式下运行了');
+        return;
+      }
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then(function(){ deferredPrompt = null; }).catch(function(){});
+        return;
+      }
+      var ua = navigator.userAgent || '';
+      if (/iPhone|iPad|iPod/i.test(ua)) {
+        toast('Safari：点底部分享按钮 → 添加到主屏幕');
+      } else if (/MicroMessenger/i.test(ua)) {
+        toast('微信内不能安装，请用右上角「在浏览器打开」后再装');
+      } else {
+        toast('浏览器菜单里选「安装应用」或「添加到主屏幕」');
+      }
+    });
+  }
+
+  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+    window.addEventListener('load', function(){
+      navigator.serviceWorker.register('sw.js').catch(function(){});
+    });
+  }
+})();
+</script>
+
+</body>
+</html>
